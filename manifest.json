@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "HoldSense",
+  "version": "0.2.1",
+  "description": "Live portfolio insights alongside Angel One. Read-only.",
+  "permissions": [
+    "sidePanel",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.angelone.in/*",
+    "https://trade.angelone.in/*",
+    "https://query1.finance.yahoo.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.angelone.in/trade/*",
+        "https://trade.angelone.in/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_title": "Open HoldSense"
+  },
+  "side_panel": {
+    "default_path": "side-panel/index.html"
+  }
+}
