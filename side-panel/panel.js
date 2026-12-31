@@ -22,7 +22,7 @@ async function refresh(force = false) {
 }
 
 function showNeedHoldings(note) {
-  $("risks").innerHTML = $("alerts").innerHTML = "";
+  $("risks").innerHTML = $("alerts").innerHTML = $("momentum").innerHTML = "";
   $("updated").textContent = "";
   $("warning").textContent = note || "";
   $("warning").style.display = note ? "block" : "none";
@@ -62,6 +62,7 @@ function render(d) {
   $("alerts").innerHTML = alerts.length
     ? alerts.slice(0, TOP_ALERTS).join("") + more(alerts.slice(TOP_ALERTS))
     : `<div class="alert ok">Nothing unusual right now.</div>`;
+  $("momentum").innerHTML = momentum(d.momentum);
   for (const e of document.querySelectorAll("details")) e.open = open.has(e.dataset.key);
 
   $("body").innerHTML = `
@@ -70,7 +71,7 @@ function render(d) {
         <th class="l">Stock</th><th>Last</th><th>Change</th><th>vs Nifty</th><th>30 min</th>
         <th>Range</th><th>Volume</th><th>Your P&amp;L today</th><th class="l">Trend</th>
       </tr></thead>
-      <tbody>${d.stocks.map(row).join("")}</tbody>
+      <tbody>${d.stocks.map((s) => row(s, d.momentum.bySymbol[s.symbol])).join("")}</tbody>
     </table>`;
   $("status").className = "status ok";
   $("status").textContent = `✓ ${d.stocks.length} holding${d.stocks.length === 1 ? "" : "s"} tracked`;
@@ -91,12 +92,29 @@ function risk(r) {
     <summary>${esc(r.title)}</summary><div class="detail">${esc(r.detail)}</div>${items}</details>`;
 }
 
-function row(s) {
+function momentum(m) {
+  const line = (name, note, items) => items.length
+    ? `<details class="alert info" data-key="m-${name}"><summary><b>${name}</b> · ${items.length} ${note}</summary>
+        <div class="detail">${items.map(esc).join(", ")}</div></details>` : "";
+  const list = (g) => m.groups[g].map((i) => `${i.symbol} ${i.score >= 0 ? "+" : "−"}${Math.abs(i.score).toFixed(0)}%`);
+  const c = m.scorecard;
+  const date = (t) => new Date(t).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
+  const track = !c.records ? "Tracking starts once prices have loaded."
+    : !c.periods ? `Tracking since ${date(c.since)}. First result after 4 weeks.`
+      : `4 weeks later, on average: Strong ${pct(c.strong)}, Weak ${pct(c.weak)} (${c.periods} check${c.periods === 1 ? "" : "s"} since ${date(c.since)}). Too short to prove anything.`;
+  return line("Strong", "holdings that rose most in a year", list("Strong"))
+    + line("Middle", "holdings in between", list("Middle"))
+    + line("Weak", "holdings that rose least or fell", list("Weak"))
+    + line("Not ranked", "left out", m.unranked.map((u) => `${u.symbol} (${u.reason})`))
+    + `<div class="detail">Compared with your other holdings, leaving out the latest month. Not a buy or sell signal: in tests on past prices its edge was not proven. ${esc(track)}</div>`;
+}
+
+function row(s, rank) {
   if (s.error) {
     return `<tr><td class="l"><b>${esc(s.symbol)}</b></td><td colspan="8" class="muted">no data: ${esc(s.error)}</td></tr>`;
   }
   return `<tr>
-    <td class="l"><b>${esc(s.symbol)}</b></td>
+    <td class="l"><b>${esc(s.symbol)}</b>${rank ? `<div class="rank">${rank}</div>` : ""}</td>
     <td>${fmt(s.last)}</td>
     <td class="${cls(s.changePct)}">${pct(s.changePct)}</td>
     <td class="${cls(s.vsNiftyPct)}">${pct(s.vsNiftyPct)}</td>

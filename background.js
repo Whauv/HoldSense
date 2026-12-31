@@ -2,9 +2,10 @@
 // Holdings come from content.js on your Angel One page. Prices come from Yahoo.
 
 import { buildInsight, marketSummary, STALE_MINUTES } from "./lib/insights.js";
-import { fetchMany, fetchProfile, mapSymbols, INDEX } from "./lib/yahoo.js";
+import { fetchMany, fetchProfile, fetchHistory, mapSymbols, INDEX } from "./lib/yahoo.js";
 import { groupAlerts } from "./lib/alerts.js";
-import { assessRisk } from "./lib/risk.js";
+import { assessRisk, isFund } from "./lib/risk.js";
+import { momentumScore, rankMomentum, addRecord, scorecard } from "./lib/momentum.js";
 import { marketStatus, istDateKey } from "./lib/market.js";
 
 const CACHE_MS = 60_000;
@@ -53,6 +54,40 @@ async function getProfiles(symbols) {
     await chrome.storage.local.set({ profiles });
   }
   return Object.fromEntries(symbols.map((s) => [s, profiles[s]?.data || null]));
+}
+
+// A year of prices is only fetched once per stock per day. A failed request is tried again next refresh.
+async function getScores(symbols) {
+  const { scores: saved = {} } = await chrome.storage.local.get("scores");
+  const day = istDateKey(Date.now());
+  const scores = Object.fromEntries(symbols.filter((s) => saved[s]?.day === day).map((s) => [s, saved[s]]));
+  const needed = symbols.filter((s) => !scores[s]);
+  if (needed.length) {
+    await mapSymbols(needed, async (s) => {
+      try {
+        scores[s] = { day, ...momentumScore(await fetchHistory(s)) };
+      } catch { /* try again next refresh */ }
+    });
+    await chrome.storage.local.set({ scores });
+  }
+  return scores;
+}
+
+// Rank the holdings, and save the ranks and prices once a week so the rule can be judged later.
+async function getMomentum(symbols, profiles, lastBy) {
+  const scores = await getScores(symbols);
+  const ranked = rankMomentum(symbols.map((s) => ({ symbol: s, fund: isFund(profiles[s]?.name), ...scores[s] })));
+  const groups = {};
+  for (const [g, items] of Object.entries(ranked.groups)) for (const i of items) groups[i.symbol] = g;
+
+  const { momentumHistory = [] } = await chrome.storage.local.get("momentumHistory");
+  let history = momentumHistory;
+  // Don't save a week when many requests failed. A few holdings may never have a Yahoo price.
+  if (symbols.filter((s) => scores[s] && lastBy[s] > 0).length >= symbols.length * 0.9) {
+    history = addRecord(momentumHistory, { at: Date.now(), groups, prices: lastBy });
+    if (history !== momentumHistory) await chrome.storage.local.set({ momentumHistory: history });
+  }
+  return { ...ranked, bySymbol: groups, scorecard: scorecard(history) };
 }
 
 async function getInsights(force) {
@@ -113,6 +148,7 @@ async function getInsights(force) {
 
   const lastBy = Object.fromEntries(stocks.map((s) => [s.symbol, s.last]));
   const risk = assessRisk(symbols.map((s) => ({ ...byHolding[s], last: lastBy[s], profile: profiles[s] })));
+  const momentum = await getMomentum(symbols, profiles, lastBy);
 
   const result = {
     generatedAt: new Date().toISOString(),
@@ -124,6 +160,7 @@ async function getInsights(force) {
     stocks,
     alerts: groupAlerts(stocks, risk.weights),
     risks: risk.findings,
+    momentum,
   };
   cache = { at: Date.now(), result };
   return result;
