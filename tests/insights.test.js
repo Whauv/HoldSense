@@ -12,7 +12,7 @@ test("change and relative strength vs Nifty", () => {
   assert.equal(i.last, 104);
   assert.equal(i.changePct, 4);
   assert.equal(i.vsNiftyPct, 3);
-  assert.ok(i.flags.includes("big move today (+4.0%)"));
+  assert.ok(i.flags.includes("+4.0% today"));
 });
 
 test("holding value change uses prev close", () => {
