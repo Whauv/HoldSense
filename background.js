@@ -6,12 +6,14 @@ import { fetchMany, fetchProfile, fetchHistory, mapSymbols, INDEX } from "./lib/
 import { groupAlerts } from "./lib/alerts.js";
 import { assessRisk, isFund } from "./lib/risk.js";
 import { start, replay, sessions, closeOn, currentFall, fallFinding } from "./lib/drawdown.js";
+import { decide } from "./lib/notify.js";
 import { momentumScore, rankMomentum, addRecord, scorecard } from "./lib/momentum.js";
 import { marketStatus, istDateKey } from "./lib/market.js";
 
 const CACHE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const KEEP_DAYS = 260; // trading days of closes kept, enough to catch up after a long break
+const CHECK_MINUTES = 5;
 let cache = null; // { at, result }
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -19,6 +21,11 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "HOLDINGS_EXTRACTED") {
     saveHoldings(message.payload.holdings, message.payload.note).then(() => sendResponse({ saved: true }));
+    return true;
+  }
+  if (message.type === "TEST_NOTIFICATION") {
+    notify({ id: "test", title: "HoldSense notifications work", message: "You'll see pop-ups like this while Edge is running and the market is open." })
+      .then(() => sendResponse({ ok: true }), (e) => sendResponse({ error: e.message }));
     return true;
   }
   if (message.type === "GET_INSIGHTS") {
@@ -29,6 +36,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return false;
 });
+
+// Check every few minutes, even with the panel closed. Edge has to be running.
+chrome.alarms.get("check").then((a) => a || chrome.alarms.create("check", { periodInMinutes: CHECK_MINUTES }));
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === "check") checkAndNotify().catch((e) => console.warn("Check failed:", e.message));
+});
+chrome.notifications.onClicked.addListener((id) => {
+  chrome.notifications.clear(id);
+  chrome.tabs.create({ url: "https://www.angelone.in/trade/" });
+});
+
+const notify = ({ id, title, message }) =>
+  chrome.notifications.create(id, { type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"), title, message });
+
+async function checkAndNotify() {
+  if (marketStatus() !== "open") return;
+  const { notifyOn = true, notifyState } = await chrome.storage.local.get(["notifyOn", "notifyState"]);
+  if (!notifyOn) return;
+  const d = await getInsights(false);
+  if (!d.fresh) return; // no holdings yet, a holiday, or old prices
+  const { messages, state } = decide({ day: istDateKey(Date.now()), fall: d.fall, stocks: d.stocks, weights: d.weights }, notifyState);
+  for (const m of messages) {
+    await chrome.notifications.clear(m.id); // so a repeat shows as a new pop-up
+    await notify(m);
+  }
+  await chrome.storage.local.set({ notifyState: state });
+}
 
 async function saveHoldings(holdings, note = null) {
   await chrome.storage.local.set({ readerNote: note });
@@ -162,6 +196,7 @@ async function getInsights(force) {
   const newest = Math.max(0, ...Object.values(market).filter((m) => !m.error).flatMap((m) =>
     m.bars.map((b) => b.time)));
   const status = marketStatus();
+  const fresh = status === "open" && istDateKey(newest) === istDateKey(Date.now()) && Date.now() - newest <= STALE_MINUTES * 60_000;
   let warning = null;
   if (newest === 0) {
     warning = "No live prices came back. Yahoo may be rate-limiting; try again shortly.";
@@ -197,6 +232,9 @@ async function getInsights(force) {
     alerts: groupAlerts(stocks, risk.weights),
     risks: fall ? [fall, ...risk.findings] : risk.findings,
     momentum,
+    fresh,
+    fall: fall?.fall ?? null,
+    weights: risk.weights,
   };
   cache = { at: Date.now(), result };
   return result;
