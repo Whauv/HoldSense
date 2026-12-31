@@ -34,6 +34,7 @@ The panel refreshes every 30 seconds. Trend labels describe both the day and the
 - `lib/market.js`: market hours and holiday check in IST
 - `side-panel/`: the panel UI
 - `tests/`: tests for the insight rules, alerts and risk checks
+- `research/`: tests of buy and sell rules on past prices, with findings. Not used by the extension
 
 ## Run tests
 
