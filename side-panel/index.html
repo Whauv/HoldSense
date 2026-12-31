@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoldSense</title>
+<style>
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; color: #1d2330; background: #f6f7f9; font-size: 13px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+h1 { font-size: 15px; margin: 0; }
+.pill { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #e6e9ef; }
+.pill.open { background: #d9f2e2; color: #11823b; } .pill.closed { color: #667; }
+.status { padding: 6px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 8px; }
+.status.ok { background: #d9f2e2; color: #11823b; } .status.error { background: #fde8e8; color: #c0392b; } .status.waiting { background: #e6e9ef; color: #556; }
+.warning { display: none; background: #fff4dc; color: #8a5a00; padding: 6px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 8px; }
+.sub { color: #778; font-size: 11px; margin-bottom: 10px; }
+.summary { background: #fff; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.cards { display: flex; gap: 8px; margin-bottom: 10px; }
+.card { flex: 1; background: #fff; border-radius: 6px; padding: 8px 10px; }
+.card .k { font-size: 10px; color: #667; text-transform: uppercase; }
+.card .v { font-size: 16px; font-weight: 600; }
+h2 { font-size: 13px; margin: 10px 0 6px; }
+.alert { background: #fff; border-left: 4px solid #e08e0b; border-radius: 4px; padding: 6px 8px; margin-bottom: 5px; font-size: 12px; }
+.alert.ok { border-left-color: #11823b; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; font-size: 11px; }
+th, td { padding: 5px 4px; text-align: right; border-bottom: 1px solid #eee; white-space: nowrap; }
+th { background: #fafbfc; color: #556; }
+td.l, th.l { text-align: left; }
+td.l:last-child { white-space: normal; }
+#body { overflow-x: auto; }
+/* Narrow panel: hide day range and volume; widen the panel to see them. */
+@media (max-width: 520px) { th:nth-child(6), td:nth-child(6), th:nth-child(7), td:nth-child(7) { display: none; } }
+.up { color: #11823b; } .down { color: #c0392b; } .muted { color: #999; }
+.empty { background: #fff; border-radius: 6px; padding: 16px; text-align: center; color: #667; }
+button { font-size: 11px; padding: 3px 8px; border: 1px solid #ccd; background: #fff; border-radius: 4px; cursor: pointer; }
+.disc { font-size: 10px; color: #889; margin-top: 10px; line-height: 1.4; }
+</style></head><body>
+<div class="top"><h1>HoldSense</h1><span id="market" class="pill">market</span></div>
+<div class="sub"><span id="updated">Loading…</span> <button id="refresh">Refresh</button></div>
+<div id="warning" class="warning"></div>
+<div id="status" class="status waiting">Loading…</div>
+<div id="summary" class="summary"></div>
+<div class="cards">
+  <div class="card"><div class="k">Nifty today</div><div id="nifty" class="v">–</div></div>
+  <div class="card"><div class="k">Your holdings today</div><div id="pchange" class="v">–</div></div>
+</div>
+<h2>Alerts</h2>
+<div id="alerts"></div>
+<h2>Holdings, live</h2>
+<div id="body"></div>
+<div class="disc">Descriptions of current market movement from fixed rules. Not buy or sell advice. Prices come from Yahoo Finance and may be delayed. Your holdings stay on this computer.</div>
+<script type="module" src="panel.js"></script>
+</body></html>
