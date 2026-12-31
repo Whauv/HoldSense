@@ -5,11 +5,13 @@ import { buildInsight, marketSummary, STALE_MINUTES } from "./lib/insights.js";
 import { fetchMany, fetchProfile, fetchHistory, mapSymbols, INDEX } from "./lib/yahoo.js";
 import { groupAlerts } from "./lib/alerts.js";
 import { assessRisk, isFund } from "./lib/risk.js";
+import { start, replay, sessions, closeOn, currentFall, fallFinding } from "./lib/drawdown.js";
 import { momentumScore, rankMomentum, addRecord, scorecard } from "./lib/momentum.js";
 import { marketStatus, istDateKey } from "./lib/market.js";
 
 const CACHE_MS = 60_000;
 const DAY_MS = 86_400_000;
+const KEEP_DAYS = 260; // trading days of closes kept, enough to catch up after a long break
 let cache = null; // { at, result }
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -57,25 +59,25 @@ async function getProfiles(symbols) {
 }
 
 // A year of prices is only fetched once per stock per day. A failed request is tried again next refresh.
-async function getScores(symbols) {
+async function getScores(symbols, save = true) {
   const { scores: saved = {} } = await chrome.storage.local.get("scores");
   const day = istDateKey(Date.now());
-  const scores = Object.fromEntries(symbols.filter((s) => saved[s]?.day === day).map((s) => [s, saved[s]]));
+  const scores = Object.fromEntries(symbols.filter((s) => saved[s]?.day === day && saved[s].recent).map((s) => [s, saved[s]]));
   const needed = symbols.filter((s) => !scores[s]);
   if (needed.length) {
     await mapSymbols(needed, async (s) => {
       try {
-        scores[s] = { day, ...momentumScore(await fetchHistory(s)) };
+        const rows = await fetchHistory(s);
+        scores[s] = { day, ...momentumScore(rows.map((r) => r[1])), recent: Object.fromEntries(rows.slice(-KEEP_DAYS)) };
       } catch { /* try again next refresh */ }
     });
-    await chrome.storage.local.set({ scores });
+    if (save) await chrome.storage.local.set({ scores });
   }
   return scores;
 }
 
 // Rank the holdings, and save the ranks and prices once a week so the rule can be judged later.
-async function getMomentum(symbols, profiles, lastBy) {
-  const scores = await getScores(symbols);
+async function getMomentum(symbols, scores, profiles, lastBy) {
   const ranked = rankMomentum(symbols.map((s) => ({ symbol: s, fund: isFund(profiles[s]?.name), ...scores[s] })));
   const groups = {};
   for (const [g, items] of Object.entries(ranked.groups)) for (const i of items) groups[i.symbol] = g;
@@ -88,6 +90,38 @@ async function getMomentum(symbols, profiles, lastBy) {
     if (history !== momentumHistory) await chrome.storage.local.set({ momentumHistory: history });
   }
   return { ...ranked, bySymbol: groups, scorecard: scorecard(history) };
+}
+
+// Track how far the portfolio is below its peak. See lib/drawdown.js for why trades don't affect it.
+async function getFall(holdings, scores, lastBy) {
+  const series = Object.fromEntries(Object.entries(scores).map(([s, v]) => [s, v.recent]));
+  const today = istDateKey(Date.now());
+  let { fallState: state = null } = await chrome.storage.local.get("fallState");
+
+  // Stocks sold since the last visit still count up to the last close, so their prices are needed too.
+  if (state) {
+    const sold = Object.keys(state.values).filter((s) => !series[s]);
+    if (sold.length) for (const [s, v] of Object.entries(await getScores(sold, false))) series[s] = v.recent;
+    const oldest = Object.values(series).map((p) => Object.keys(p)[0]).filter(Boolean).sort()[0];
+    if (oldest && state.date < oldest) state = null; // away for over a year: start again
+  }
+  const valuesAt = (day) => Object.fromEntries(holdings
+    .map((h) => [h.symbol, h.quantity * closeOn(series[h.symbol], day)]).filter(([, v]) => v > 0));
+
+  if (state) {
+    const r = replay(state, series, today);
+    if (r.stuck) return fallFinding(state, null);
+    state = r.state;
+  } else {
+    if (holdings.filter((h) => series[h.symbol]).length < holdings.length * 0.9) return null;
+    const day = sessions(series, today).at(-1);
+    if (!day) return null;
+    state = start(day, {});
+  }
+  state = { ...state, values: valuesAt(state.date) };
+  await chrome.storage.local.set({ fallState: state });
+  const show = (d) => new Date(d).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+  return fallFinding(state, currentFall(state, series, lastBy), show);
 }
 
 async function getInsights(force) {
@@ -148,7 +182,9 @@ async function getInsights(force) {
 
   const lastBy = Object.fromEntries(stocks.map((s) => [s.symbol, s.last]));
   const risk = assessRisk(symbols.map((s) => ({ ...byHolding[s], last: lastBy[s], profile: profiles[s] })));
-  const momentum = await getMomentum(symbols, profiles, lastBy);
+  const scores = await getScores(symbols);
+  const momentum = await getMomentum(symbols, scores, profiles, lastBy);
+  const fall = await getFall(holdings, scores, lastBy);
 
   const result = {
     generatedAt: new Date().toISOString(),
@@ -159,7 +195,7 @@ async function getInsights(force) {
     portfolioChangeToday: Math.round(portfolioChange * 100) / 100,
     stocks,
     alerts: groupAlerts(stocks, risk.weights),
-    risks: risk.findings,
+    risks: fall ? [fall, ...risk.findings] : risk.findings,
     momentum,
   };
   cache = { at: Date.now(), result };

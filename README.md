@@ -16,6 +16,7 @@ This is an independent personal project. It is not affiliated with or endorsed b
 - **Market status**: open, closed or weekend (Indian time)
 - **Warnings**: no prices yet, old prices, or no trading data today (holiday or before open)
 - **Nifty today** and **your holdings today** in rupees
+- **Portfolio fall**: how far your portfolio is below its peak since tracking began. Amber from 5%, red from 10%. It follows the performance of what you hold, so buying, selling or adding money doesn't count as a gain or loss
 - **Risk checks**: a company above 10% of your portfolio, a sector above 25%, and holdings 20% or more below your buy price. Click one for details
 - **Top alerts**: one line per stock, ranked by the size of the move, unusual volume and how much of it you hold. The top 5 show first
 - **Momentum rank (experimental)**: your companies split into Strong, Middle and Weak by how they did over the past year, compared with each other. HoldSense saves the ranks weekly and shows how Strong and Weak did 4 weeks later
@@ -30,6 +31,7 @@ The panel refreshes every 30 seconds. Trend labels describe both the day and the
 - `background.js`: stores holdings, fetches prices, builds insights (cached 60 s)
 - `lib/insights.js`: insight rules
 - `lib/alerts.js`: groups and ranks alerts
+- `lib/drawdown.js`: tracks the portfolio's fall from its peak
 - `lib/momentum.js`: momentum rank and its weekly tracking
 - `lib/risk.js`: risk checks. Change the limits in `LIMITS`
 - `lib/yahoo.js`: prices, company names and sectors, 4 symbols at a time
@@ -57,5 +59,7 @@ npm test
 - **Yahoo data** is unofficial and may be delayed or rate-limited.
 - **Volume comparison** is less reliable early in the session.
 - **Risk limits** are common defaults, not tailored advice. ETFs are recognised by name and left out of the company and sector limits, although a sector ETF still adds to that sector's risk.
-- **Momentum rank is not a buy or sell signal.** Its edge was not proven in [tests on past prices](research/README.md). Funds, new listings and stocks with a one-day fall of 35% or more are not ranked, because a demerger looks the same as a crash. Removing the extension deletes the saved ranks.
-- **Not included yet:** buy and sell suggestions, and a check on how far the whole portfolio has fallen from its peak, which needs saved history.
+- **The portfolio fall starts from the day you install this version**, so earlier falls aren't included. Peaks use closing prices. On a day you trade, the figure can shift slightly. A one-day fall of 35% or more is left out as a possible demerger and named in the details, so a real crash that large would be missed.
+- **Warnings show only while the panel is open.** There are no pop-up notifications.
+- **Momentum rank is not a buy or sell signal.** Its edge was not proven in [tests on past prices](research/README.md). Funds, new listings and stocks with a one-day fall of 35% or more are not ranked, because a demerger looks the same as a crash. Removing the extension deletes the saved ranks and the portfolio's peak.
+- **Not included yet:** buy and sell suggestions.
