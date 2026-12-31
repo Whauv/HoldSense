@@ -126,6 +126,14 @@ function row(s, rank) {
   </tr>`;
 }
 
+chrome.storage.local.get("notifyOn").then(({ notifyOn = true }) => { $("notify").checked = notifyOn; });
+$("notify").addEventListener("change", (e) => chrome.storage.local.set({ notifyOn: e.target.checked }));
+$("notify-test").addEventListener("click", async () => {
+  const res = await chrome.runtime.sendMessage({ type: "TEST_NOTIFICATION" });
+  $("notify-note").textContent = res?.error ? `Could not send it: ${res.error}`
+    : "Test sent. If nothing appeared, turn on notifications for Microsoft Edge in Windows Settings and check that Do not disturb is off.";
+});
+
 $("refresh").addEventListener("click", () => refresh(true));
 refresh();
 setInterval(() => refresh(false), 30_000);
