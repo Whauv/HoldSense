@@ -1,5 +1,6 @@
 // Side panel: asks the background worker for insights and redraws every 30 seconds.
 
+const TOP_ALERTS = 5;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (v, d = 2) => (v == null ? "–" : Number(v).toFixed(d));
@@ -21,6 +22,7 @@ async function refresh(force = false) {
 }
 
 function showNeedHoldings(note) {
+  $("risks").innerHTML = $("alerts").innerHTML = "";
   $("updated").textContent = "";
   $("warning").textContent = note || "";
   $("warning").style.display = note ? "block" : "none";
@@ -52,9 +54,15 @@ function render(d) {
   $("pchange").textContent = money(d.portfolioChangeToday);
   $("pchange").className = "v " + cls(d.portfolioChangeToday);
 
-  $("alerts").innerHTML = d.alerts.length
-    ? d.alerts.map((a) => `<div class="alert"><b>${esc(a.symbol)}</b>: ${esc(a.flag)}</div>`).join("")
+  // Redrawing would close any list you've opened, so remember which ones are open.
+  const open = new Set([...document.querySelectorAll("details[open]")].map((e) => e.dataset.key));
+  $("risks").innerHTML = d.risks.map(risk).join("")
+    || `<div class="alert ok">All checks are within your limits.</div>`;
+  const alerts = d.alerts.map(alert);
+  $("alerts").innerHTML = alerts.length
+    ? alerts.slice(0, TOP_ALERTS).join("") + more(alerts.slice(TOP_ALERTS))
     : `<div class="alert ok">Nothing unusual right now.</div>`;
+  for (const e of document.querySelectorAll("details")) e.open = open.has(e.dataset.key);
 
   $("body").innerHTML = `
     <table>
@@ -66,6 +74,21 @@ function render(d) {
     </table>`;
   $("status").className = "status ok";
   $("status").textContent = `✓ ${d.stocks.length} holding${d.stocks.length === 1 ? "" : "s"} tracked`;
+}
+
+function alert(a) {
+  const dir = a.direction > 0 ? "rise" : a.direction < 0 ? "fall" : "";
+  return `<div class="alert ${dir}"><b>${esc(a.symbol)}</b> ${esc(a.text)}</div>`;
+}
+
+function more(rest) {
+  return rest.length ? `<details data-key="alerts"><summary>${rest.length} more</summary>${rest.join("")}</details>` : "";
+}
+
+function risk(r) {
+  const items = r.items.length ? `<div class="detail">${r.items.map(esc).join(", ")}</div>` : "";
+  return `<details class="alert ${r.level}" data-key="${esc(r.title.replace(/[\d.]+/g, ""))}">
+    <summary>${esc(r.title)}</summary><div class="detail">${esc(r.detail)}</div>${items}</details>`;
 }
 
 function row(s) {

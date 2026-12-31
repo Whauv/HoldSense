@@ -18,9 +18,12 @@ h1 { font-size: 15px; margin: 0; }
 .card { flex: 1; background: #fff; border-radius: 6px; padding: 8px 10px; }
 .card .k { font-size: 10px; color: #667; text-transform: uppercase; }
 .card .v { font-size: 16px; font-weight: 600; }
-h2 { font-size: 13px; margin: 10px 0 6px; }
+h2 { font-size: 13px; margin: 10px 0 6px; } h2 small { font-weight: 400; color: #778; }
 .alert { background: #fff; border-left: 4px solid #e08e0b; border-radius: 4px; padding: 6px 8px; margin-bottom: 5px; font-size: 12px; }
-.alert.ok { border-left-color: #11823b; }
+.alert.ok, .alert.rise { border-left-color: #11823b; } .alert.fall, .alert.high { border-left-color: #c0392b; } .alert.info { border-left-color: #8a94a6; }
+.detail { color: #667; margin-top: 2px; }
+details { font-size: 12px; } summary { cursor: pointer; }
+details:not(.alert) > summary { color: #3b6fd4; margin-bottom: 5px; }
 table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; font-size: 11px; }
 th, td { padding: 5px 4px; text-align: right; border-bottom: 1px solid #eee; white-space: nowrap; }
 th { background: #fafbfc; color: #556; }
@@ -43,10 +46,12 @@ button { font-size: 11px; padding: 3px 8px; border: 1px solid #ccd; background: 
   <div class="card"><div class="k">Nifty today</div><div id="nifty" class="v">–</div></div>
   <div class="card"><div class="k">Your holdings today</div><div id="pchange" class="v">–</div></div>
 </div>
-<h2>Alerts</h2>
+<h2>Risk checks <small>(click for details)</small></h2>
+<div id="risks"></div>
+<h2>Top alerts</h2>
 <div id="alerts"></div>
 <h2>Holdings, live</h2>
 <div id="body"></div>
-<div class="disc">Descriptions of current market movement from fixed rules. Not buy or sell advice. Prices come from Yahoo Finance and may be delayed. Your holdings stay on this computer.</div>
+<div class="disc">Descriptions of current market movement from fixed rules. Not buy or sell advice. Risk limits are common defaults, not tailored to you. Prices come from Yahoo Finance and may be delayed. Your holdings stay on this computer.</div>
 <script type="module" src="panel.js"></script>
 </body></html>
