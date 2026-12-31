@@ -16,7 +16,8 @@ This is an independent personal project. It is not affiliated with or endorsed b
 - **Market status**: open, closed or weekend (Indian time)
 - **Warnings**: no prices yet, old prices, or no trading data today (holiday or before open)
 - **Nifty today** and **your holdings today** in rupees
-- **Alerts**: big moves, volume spikes, moves in the last 30 minutes, and moves against the Nifty
+- **Risk checks**: a company above 10% of your portfolio, a sector above 25%, and holdings 20% or more below your buy price. Click one for details
+- **Top alerts**: one line per stock, ranked by the size of the move, unusual volume and how much of it you hold. The top 5 show first
 - **Table**: last price, change, vs Nifty, last 30 minutes, day-range position, volume, your P&L today, and a trend label
 
 The panel refreshes every 30 seconds. Trend labels describe both the day and the last 30 minutes, so a stock that is bouncing after a fall is shown as "fall, bouncing", not "falling".
@@ -27,21 +28,23 @@ The panel refreshes every 30 seconds. Trend labels describe both the day and the
 - `content.js`: reads holdings from the Angel One page and sends only symbol, quantity and average price
 - `background.js`: stores holdings, fetches prices, builds insights (cached 60 s)
 - `lib/insights.js`: insight rules
-- `lib/yahoo.js`: live price fetch, 4 symbols at a time
+- `lib/alerts.js`: groups and ranks alerts
+- `lib/risk.js`: risk checks. Change the limits in `LIMITS`
+- `lib/yahoo.js`: prices, company names and sectors, 4 symbols at a time
 - `lib/market.js`: market hours and holiday check in IST
 - `side-panel/`: the panel UI
-- `tests/insights.test.js`: 12 tests for the rules and previous close
+- `tests/`: tests for the insight rules, alerts and risk checks
 
 ## Run tests
 
 ```powershell
-node --test tests/insights.test.js
+npm test
 ```
 
 ## Privacy
 
 - Your holdings are stored in the extension's local storage on this computer.
-- Prices are requested from Yahoo Finance by symbol. Yahoo can see which stocks you look up, but not your quantities, buy prices or login.
+- Prices and sectors are requested from Yahoo Finance by symbol. Yahoo can see which stocks you look up, but not your quantities, buy prices or login.
 - Nothing is sent to any other server.
 
 ## Limits and known risks
@@ -50,4 +53,5 @@ node --test tests/insights.test.js
 - **Angel One's terms** restrict copying their information. Check them before relying on this, and confirm with Angel One if unsure.
 - **Yahoo data** is unofficial and may be delayed or rate-limited.
 - **Volume comparison** is less reliable early in the session.
-- **Not included yet:** risk checks, and buy and sell suggestions.
+- **Risk limits** are common defaults, not tailored advice. ETFs are recognised by name and left out of the company and sector limits, although a sector ETF still adds to that sector's risk.
+- **Not included yet:** buy and sell suggestions, and a check on how far the whole portfolio has fallen from its peak, which needs saved history.
