@@ -2,10 +2,13 @@
 // Holdings come from content.js on your Angel One page. Prices come from Yahoo.
 
 import { buildInsight, marketSummary, STALE_MINUTES } from "./lib/insights.js";
-import { fetchMany, INDEX } from "./lib/yahoo.js";
+import { fetchMany, fetchProfile, mapSymbols, INDEX } from "./lib/yahoo.js";
+import { groupAlerts } from "./lib/alerts.js";
+import { assessRisk } from "./lib/risk.js";
 import { marketStatus, istDateKey } from "./lib/market.js";
 
 const CACHE_MS = 60_000;
+const DAY_MS = 86_400_000;
 let cache = null; // { at, result }
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -35,6 +38,23 @@ async function saveHoldings(holdings, note = null) {
   cache = null;
 }
 
+// Names and sectors rarely change: keep them 30 days, and retry unknown symbols after a day.
+// A failed lookup isn't saved, so it is tried again on the next refresh.
+async function getProfiles(symbols) {
+  const { profiles = {} } = await chrome.storage.local.get("profiles");
+  const fresh = (p) => p && Date.now() - p.at < (p.data ? 30 * DAY_MS : DAY_MS);
+  const needed = symbols.filter((s) => !fresh(profiles[s]));
+  if (needed.length) {
+    await mapSymbols(needed, async (s) => {
+      try {
+        profiles[s] = { at: Date.now(), data: await fetchProfile(s) };
+      } catch { /* try again next refresh */ }
+    });
+    await chrome.storage.local.set({ profiles });
+  }
+  return Object.fromEntries(symbols.map((s) => [s, profiles[s]?.data || null]));
+}
+
 async function getInsights(force) {
   const { holdings = [], readerNote = null } = await chrome.storage.local.get(["holdings", "readerNote"]);
   if (holdings.length === 0) {
@@ -44,7 +64,7 @@ async function getInsights(force) {
 
   const symbols = [...new Set(holdings.map((h) => h.symbol))];
   const byHolding = Object.fromEntries(holdings.map((h) => [h.symbol, h]));
-  const market = await fetchMany([...symbols, INDEX]);
+  const [market, profiles] = await Promise.all([fetchMany([...symbols, INDEX]), getProfiles(symbols)]);
 
   // Nifty change today
   const idx = market[INDEX];
@@ -84,12 +104,15 @@ async function getInsights(force) {
 
   const missing = stocks.filter((s) => s.heldValueChange == null).map((s) => s.symbol);
   if (newest > 0 && missing.length) {
-    warning = [warning, `Your total leaves out ${missing.join(", ")}: no price data.`].filter(Boolean).join(" ");
+    warning = [warning, `Your total and risk checks leave out ${missing.join(", ")}: no price data.`].filter(Boolean).join(" ");
   }
   if (readerNote) warning = [warning, readerNote].filter(Boolean).join(" ");
 
   stocks.sort((a, b) => (b.changePct == null) - (a.changePct == null) || Math.abs(b.changePct || 0) - Math.abs(a.changePct || 0));
   const portfolioChange = stocks.reduce((s, x) => s + (x.heldValueChange || 0), 0);
+
+  const lastBy = Object.fromEntries(stocks.map((s) => [s.symbol, s.last]));
+  const risk = assessRisk(symbols.map((s) => ({ ...byHolding[s], last: lastBy[s], profile: profiles[s] })));
 
   const result = {
     generatedAt: new Date().toISOString(),
@@ -99,7 +122,8 @@ async function getInsights(force) {
     summary: marketSummary(indexChange, stocks),
     portfolioChangeToday: Math.round(portfolioChange * 100) / 100,
     stocks,
-    alerts: stocks.flatMap((s) => (s.flags || []).map((f) => ({ symbol: s.symbol, flag: f }))),
+    alerts: groupAlerts(stocks, risk.weights),
+    risks: risk.findings,
   };
   cache = { at: Date.now(), result };
   return result;
