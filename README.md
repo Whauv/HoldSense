@@ -18,6 +18,7 @@ This is an independent personal project. It is not affiliated with or endorsed b
 - **Nifty today** and **your holdings today** in rupees
 - **Risk checks**: a company above 10% of your portfolio, a sector above 25%, and holdings 20% or more below your buy price. Click one for details
 - **Top alerts**: one line per stock, ranked by the size of the move, unusual volume and how much of it you hold. The top 5 show first
+- **Momentum rank (experimental)**: your companies split into Strong, Middle and Weak by how they did over the past year, compared with each other. HoldSense saves the ranks weekly and shows how Strong and Weak did 4 weeks later
 - **Table**: last price, change, vs Nifty, last 30 minutes, day-range position, volume, your P&L today, and a trend label
 
 The panel refreshes every 30 seconds. Trend labels describe both the day and the last 30 minutes, so a stock that is bouncing after a fall is shown as "fall, bouncing", not "falling".
@@ -29,6 +30,7 @@ The panel refreshes every 30 seconds. Trend labels describe both the day and the
 - `background.js`: stores holdings, fetches prices, builds insights (cached 60 s)
 - `lib/insights.js`: insight rules
 - `lib/alerts.js`: groups and ranks alerts
+- `lib/momentum.js`: momentum rank and its weekly tracking
 - `lib/risk.js`: risk checks. Change the limits in `LIMITS`
 - `lib/yahoo.js`: prices, company names and sectors, 4 symbols at a time
 - `lib/market.js`: market hours and holiday check in IST
@@ -55,4 +57,5 @@ npm test
 - **Yahoo data** is unofficial and may be delayed or rate-limited.
 - **Volume comparison** is less reliable early in the session.
 - **Risk limits** are common defaults, not tailored advice. ETFs are recognised by name and left out of the company and sector limits, although a sector ETF still adds to that sector's risk.
+- **Momentum rank is not a buy or sell signal.** Its edge was not proven in [tests on past prices](research/README.md). Funds, new listings and stocks with a one-day fall of 35% or more are not ranked, because a demerger looks the same as a crash. Removing the extension deletes the saved ranks.
 - **Not included yet:** buy and sell suggestions, and a check on how far the whole portfolio has fallen from its peak, which needs saved history.
