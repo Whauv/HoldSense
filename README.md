@@ -27,7 +27,7 @@ The panel refreshes every 30 seconds. Trend labels describe both the day and the
 
 ## Files
 
-- `manifest.json`: permissions (Angel One pages, Yahoo Finance, side panel)
+- `manifest.json`: permissions (Angel One pages, Yahoo Finance, side panel, storage, timed checks, notifications)
 - `content.js`: reads holdings from the Angel One page and sends only symbol, quantity and average price
 - `background.js`: stores holdings, fetches prices, builds insights (cached 60 s)
 - `lib/insights.js`: insight rules
